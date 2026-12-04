@@ -1,0 +1,63 @@
+{
+  "name": "collabcanvas",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:client": "next dev --port 3000",
+    "dev:server": "tsx watch --env-file-if-exists=.env src/server/index.ts",
+    "build": "next build && npm run build:server",
+    "start": "next start --port 3000",
+    "start:server": "node --env-file-if-exists=.env dist/server/index.js",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.server.json --noEmit",
+    "lint": "eslint src scripts tests next.config.mjs postcss.config.mjs tailwind.config.ts",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "setup": "node scripts/init-env.mjs",
+    "test": "npm run build:server && node --test tests/server/*.test.mjs tests/client/*.test.mjs",
+    "build:server": "tsc -p tsconfig.server.json"
+  },
+  "dependencies": {
+    "framer-motion": "14.14.0",
+    "konva": "9.3.22",
+    "lucide-react": "0.468.0",
+    "next": "15.5.29",
+    "react": "19.1.4",
+    "react-dom": "19.1.4",
+    "react-konva": "19.0.10",
+    "socket.io-client": "4.8.1",
+    "zustand": "5.0.8",
+    "bcrypt": "6.0.0",
+    "express": "5.1.0",
+    "express-rate-limit": "8.7.5",
+    "jsonwebtoken": "9.0.2",
+    "mongoose": "8.24.12",
+    "multer": "2.5.0",
+    "socket.io": "4.8.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/eslintrc": "3.3.1",
+    "@types/node": "22.19.1",
+    "@types/react": "19.1.17",
+    "@types/react-dom": "19.1.11",
+    "autoprefixer": "10.4.22",
+    "eslint": "9.39.1",
+    "eslint-config-next": "15.5.29",
+    "postcss": "8.5.34",
+    "tailwindcss": "3.4.18",
+    "typescript": "5.9.3",
+    "prettier": "3.6.2",
+    "@types/bcrypt": "6.0.0",
+    "@types/express": "5.0.5",
+    "@types/jsonwebtoken": "9.0.10",
+    "@types/multer": "2.0.0",
+    "tsx": "4.20.6",
+    "typescript-eslint": "8.74.0"
+  },
+  "overrides": {
+    "postcss": "8.5.34",
+    "ws": "8.23.1"
+  },
+  "type": "module"
+}

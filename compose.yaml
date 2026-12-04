@@ -1,0 +1,78 @@
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ['CMD', 'mongosh', '--quiet', '--eval', 'quit(db.adminCommand({ ping: 1 }).ok ? 0 : 1)']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
+  backend:
+    build:
+      context: .
+      target: backend
+    init: true
+    restart: unless-stopped
+    environment:
+      MONGODB_URI: mongodb://mongo:27017/collabcanvas
+      CLIENT_URL: http://localhost:3000
+      PORT: '4000'
+      COOKIE_SECURE: 'false'
+      COOKIE_SAME_SITE: lax
+      UPLOAD_DIR: /app/uploads
+      JWT_SECRET_FILE: /app/runtime/jwt-secret
+    ports:
+      - '127.0.0.1:4000:4000'
+    volumes:
+      - uploads:/app/uploads
+      - backend-runtime:/app/runtime
+    depends_on:
+      mongo:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:4000/api/health').then(async r => { if (!r.ok || (await r.json()).data.database !== 'connected') process.exit(1); }).catch(() => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  frontend:
+    build:
+      context: .
+      target: frontend
+      args:
+        NEXT_PUBLIC_SERVER_URL: http://localhost:4000
+    init: true
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:3000:3000'
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3000').then(r => { if (!r.ok) process.exit(1); }).catch(() => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+volumes:
+  mongo-data:
+  uploads:
+  backend-runtime:

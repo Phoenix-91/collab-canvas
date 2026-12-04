@@ -1,0 +1,41 @@
+# Dependencies
+node_modules/
+.pnp.*
+
+# Next.js and backend build output
+.next/
+.next-dev/
+out/
+dist/
+*.tsbuildinfo
+next-env.d.ts
+
+# Local secrets (keep safe templates in version control)
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# User-uploaded runtime data
+/uploads/
+
+# Tests, coverage, and caches
+coverage/
+.nyc_output/
+test-results/
+playwright-report/
+.cache/
+.eslintcache
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Hosting metadata and OS files
+.vercel/
+.DS_Store
+Thumbs.db
+Desktop.ini
