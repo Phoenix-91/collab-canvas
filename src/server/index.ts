@@ -1,4 +1,5 @@
 import { createServer } from 'node:http';
+import { setServers } from 'node:dns';
 import { mkdir } from 'node:fs/promises';
 import mongoose from 'mongoose';
 import { env } from './config/env.js';
@@ -13,6 +14,9 @@ http.on('request', app);
 // Attach after Express so Socket.IO can handle its own HTTP polling requests.
 io.attach(http);
 try {
+  if (env.MONGODB_DNS_SERVERS?.trim()) {
+    setServers(env.MONGODB_DNS_SERVERS.split(',').map((server) => server.trim()));
+  }
   await mkdir(uploadDir, { recursive: true });
   await mongoose.connect(env.MONGODB_URI, { serverSelectionTimeoutMS: 10000 });
   await new Promise<void>((resolve, reject) => {
@@ -26,7 +30,7 @@ try {
 } catch (error) {
   console.error(
     error instanceof mongoose.Error.MongooseServerSelectionError
-      ? 'Backend startup failed: cannot connect to MongoDB. Start your database or check MONGODB_URI in .env.'
+      ? 'Backend startup failed: cannot connect to MongoDB. Check MONGODB_URI, Atlas database credentials, and the Atlas IP access list.'
       : 'Backend startup failed. Check the port, configuration, and upload directory permissions.',
   );
   io.close();

@@ -1,12 +1,18 @@
 import { Server } from 'socket.io';
 import { z } from 'zod';
 import { env } from '../server/config/env.js';
-import { User } from '../server/models/index.js';
-import { tokenUser } from '../server/services/session.js';
+import { authenticatedSession } from '../server/services/session.js';
+import { HttpError } from '../server/lib/http.js';
 import { access } from '../server/services/boards.js';
 import { operate } from '../server/services/operations.js';
 import { position } from '../server/validation.js';
 import type { OpResult } from '../types/canvas.js';
+const publicError = (error: unknown, fallback: string) =>
+  error instanceof HttpError
+    ? error.message
+    : error instanceof z.ZodError
+      ? 'Invalid message.'
+      : fallback;
 export function createRealtimeServer() {
   const io = new Server({
     cors: { origin: env.CLIENT_URL, credentials: true },
@@ -15,11 +21,12 @@ export function createRealtimeServer() {
   io.use(async (socket, next) => {
     try {
       if (socket.handshake.headers.origin !== env.CLIENT_URL) throw new Error('Origin not allowed');
-      const userId = tokenUser(socket.handshake.headers.cookie);
-      const user = await User.findById(userId);
-      if (!user) throw new Error('Account not found');
+      const { userId, user, expiresAt } = await authenticatedSession(
+        socket.handshake.headers.cookie,
+      );
       socket.data.userId = userId;
       socket.data.name = user.name;
+      socket.data.expiresAt = expiresAt;
       next();
     } catch {
       next(new Error('Please sign in to connect.'));
@@ -34,17 +41,32 @@ export function createRealtimeServer() {
     );
   }
   io.on('connection', (socket) => {
+    const userRoom = `user:${socket.data.userId}`;
+    void socket.join(userRoom);
+    const expiryTimer = setTimeout(
+      () => socket.disconnect(true),
+      Math.max(0, socket.data.expiresAt - Date.now()),
+    );
+    expiryTimer.unref();
     socket.data.color = colors[Math.floor(Math.random() * colors.length)];
     let lastCursor = 0;
     let windowStart = Date.now();
     let count = 0;
+    let lastJoin = 0;
+    let joining = false;
     socket.on('board:join', async (raw: unknown, ack: (value: unknown) => void) => {
       if (typeof ack !== 'function') return;
+      if (joining || Date.now() - lastJoin < 500) {
+        ack({ ok: false, error: 'Please wait before joining another board.' });
+        return;
+      }
+      joining = true;
+      lastJoin = Date.now();
       try {
         const id = z.string().parse(raw);
         await access(id, socket.data.userId);
         for (const room of socket.rooms)
-          if (room !== socket.id) {
+          if (room !== socket.id && room !== userRoom) {
             socket.leave(room);
             void presence(room);
           }
@@ -53,7 +75,9 @@ export function createRealtimeServer() {
         ack({ ok: true });
         await presence(id);
       } catch (e) {
-        ack({ ok: false, error: e instanceof Error ? e.message : 'Unable to join.' });
+        ack({ ok: false, error: publicError(e, 'Unable to join.') });
+      } finally {
+        joining = false;
       }
     });
     socket.on('object:op', async (raw: unknown, ack: (value: OpResult) => void) => {
@@ -63,14 +87,14 @@ export function createRealtimeServer() {
           windowStart = Date.now();
           count = 0;
         }
-        if (++count > 80) throw new Error('Too many changes. Please slow down.');
+        if (++count > 80) throw new HttpError(429, 'Too many changes. Please slow down.');
         const id = socket.data.boardId as string;
-        if (!id || !socket.rooms.has(id)) throw new Error('Join a board first.');
+        if (!id || !socket.rooms.has(id)) throw new HttpError(400, 'Join a board first.');
         const result = await operate(id, socket.data.userId, raw);
         if (result.ok) io.to(id).emit('object:changed', result);
         ack(result);
       } catch (e) {
-        ack({ ok: false, error: e instanceof Error ? e.message : 'Unable to save.' });
+        ack({ ok: false, error: publicError(e, 'Unable to save.') });
       }
     });
     socket.on('cursor', async (raw: unknown) => {
@@ -92,6 +116,7 @@ export function createRealtimeServer() {
       }
     });
     socket.on('disconnect', () => {
+      clearTimeout(expiryTimer);
       if (socket.data.boardId) void presence(socket.data.boardId);
     });
   });

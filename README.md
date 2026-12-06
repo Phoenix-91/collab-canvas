@@ -30,7 +30,7 @@ CollabCanvas/
 +-- scripts/                    # Combined development startup and env setup
 +-- tests/server/               # HTTP and socket regression checks
 +-- uploads/                    # Runtime uploads (gitignored)
-+-- .env.example                # Frontend environment template
++-- .env.example                # Full application environment template (Atlas)
 +-- .env.server.example         # Backend environment template
 +-- next.config.mjs
 +-- tsconfig.json               # Next.js TypeScript configuration
@@ -88,7 +88,7 @@ npm run setup
 npm run dev
 ```
 
-`setup` creates `.env.local` and `.env` only when missing and generates a random JWT secret. Existing files are preserved. Configure MongoDB before starting the server.
+`setup` creates `.env` only when missing and generates a random JWT secret. Existing files are preserved. Both Next.js and the backend read `.env`. An existing `.env.local` takes precedence in Next.js: update its `NEXT_PUBLIC_SERVER_URL` too if present. Configure MongoDB before starting the server.
 
 - Client: http://localhost:3000
 - API: http://localhost:4000/api/health
@@ -118,6 +118,21 @@ docker exec collabcanvas-mongo mongosh --quiet --eval "db.adminCommand({ping:1})
 Set `MONGODB_URI=mongodb://127.0.0.1:27017/collabcanvas` in `.env`. The named volume persists data across container restarts. Do not remove the volume if you want to keep your boards. This unauthenticated development database is bound to localhost only.
 
 Alternatively, install MongoDB Community locally, or create an Atlas cluster and configure its database user and network access. Place its connection URI in `.env`; never commit it.
+
+## MongoDB Atlas setup
+
+1. Create an Atlas cluster and a **database user** with `readWrite` access to the `collabcanvas` database. This is separate from your Atlas account login.
+2. Add your development machine's public IP and your backend host's outbound IP addresses to the project's IP access list. Prefer specific trusted addresses or CIDR ranges.
+3. In Atlas, choose **Connect > Drivers > Node.js** and copy the connection string into `MONGODB_URI` in `.env`. Replace the username, password, and cluster hostname placeholders. Percent-encode special characters in credentials, and include `/collabcanvas` before `?` so the app uses the intended database.
+4. Run `npm run db:check`. It connects and pings the database without writing application data or printing the URI. Then run `npm run dev`.
+
+The checked-in `.env.example` contains the full configuration; `.env.server.example` contains backend variables only. The local `.env` is ignored by Git and Docker. Never put `MONGODB_URI` or `JWT_SECRET` in a `NEXT_PUBLIC_` variable. Keep the generated JWT secret stable across backend restarts.
+
+If Node fails Atlas DNS lookups while the hostname resolves elsewhere, set `MONGODB_DNS_SERVERS=1.1.1.1,8.8.8.8` in `.env` and restart the backend. This optional process-level override applies to the backend and `db:check`; it does not change OS network settings. Leave it blank on hosts with working DNS or private Atlas endpoints that require internal DNS. The database check reports common parsing, authentication, and DNS failures without printing credentials, and stops after 20 seconds.
+
+See [Atlas connection setup](https://www.mongodb.com/docs/atlas/connect-to-database-deployment/) and [connection string syntax](https://www.mongodb.com/docs/manual/reference/connection-string/). Choosing Atlas starts with a separate database; it does not migrate existing local boards or accounts.
+
+The default `docker compose up` still runs the local MongoDB service and uses its own database URI. Use the Node deployment instructions below for Atlas, or explicitly configure the backend container's `MONGODB_URI` with your Atlas secret instead of the local Compose value.
 
 ## Formatting and checks
 
@@ -169,6 +184,25 @@ The public demo is explicitly local and unsaved. It never presents fake live col
 
 ## Deployment
 
+**Vercel readiness:** importing this repository as a Next.js project deploys the frontend; it does not deploy `src/server/index.ts` as the API. The existing deployment path is a Vercel frontend plus one persistent Node backend with a durable upload disk and Atlas. Set `NEXT_PUBLIC_SERVER_URL` to that backend before building.
+
+Vercel now supports [WebSockets in Functions](https://vercel.com/docs/functions/websockets), including Socket.IO. Moving this backend entirely to Vercel still requires a function entry point/routing, WebSocket-only client transport, an external Socket.IO adapter and shared rate-limit store, and durable upload storage. Rooms and presence currently live in one process, and the client currently permits polling. Function instances do not share that state, and connections close at the function duration limit. Do not deploy the current backend unchanged and assume collaboration or uploaded images will persist.
+
+Set these values in your hosting provider's environment settings (do not upload `.env` to Git):
+
+| Variable                 | Deployment value                                                |
+| ------------------------ | --------------------------------------------------------------- |
+| `NEXT_PUBLIC_SERVER_URL` | Public HTTPS API origin, set on the frontend at build time      |
+| `MONGODB_URI`            | Completed Atlas URI, set on the backend only                    |
+| `JWT_SECRET`             | A private random secret of at least 32 characters, backend only |
+| `CLIENT_URL`             | Exact frontend HTTPS origin, without a trailing slash           |
+| `PORT`                   | Backend listening port, usually supplied by the host            |
+| `COOKIE_SECURE`          | `true` for HTTPS                                                |
+| `COOKIE_SAME_SITE`       | `lax` for same-site origins; `none` for cross-site origins      |
+| `UPLOAD_DIR`             | Absolute path to the backend's persistent upload disk           |
+
+After configuring the host, run `npm run db:check` in its environment and verify `GET /api/health` reports `data.database` as `connected`. Rebuild the frontend whenever its public API URL changes.
+
 **Vercel client:** import the repository with its root directory set to `CollabCanvas` if that directory is nested in your Git repository. Use Next.js, install with `npm install`, and build the client with `npx next build`. Set `NEXT_PUBLIC_SERVER_URL` to the public API origin. Root `npm run build` also compiles the server and is useful for CI.
 
 **Node server:** deploy to a persistent Node host supporting WebSocket upgrades. Run `npm install`, `npm run build:server`, then `npm run start:server`. Supply the variables in `.env.server.example` through host environment settings. Use MongoDB Atlas or an authenticated persistent database. Configure `CLIENT_URL` to the exact client origin. Set proxy trust appropriately for your host before relying on IP-based limits; the app does not blindly trust forwarded headers.
@@ -176,6 +210,29 @@ The public demo is explicitly local and unsaved. It never presents fake live col
 For cross-site deployments, set `COOKIE_SECURE=true` and `COOKIE_SAME_SITE=none`, and serve both origins over HTTPS. Browser third-party cookie restrictions can still interfere; same-site app/API subdomains or a correctly configured reverse proxy are preferable. Socket.IO must be proxied as well as HTTP if choosing a same-origin proxy.
 
 Local image uploads live in `uploads/`. This folder must be on a persistent volume for deployment. Files use unguessable capability URLs and are not private object storage. For sensitive production images, add authenticated retrieval or expiring signed URLs and a durable object store, plus upload quotas and orphan cleanup. Do not use an ephemeral serverless filesystem for uploads.
+
+## Security review (2026-12-05)
+
+Reviewed authentication, HTTP origins/CSRF protections, board roles, comments, Socket.IO, upload handling, environment files, dependencies, and deployment configuration. This is a code review with automated regression checks, not a penetration-test certification.
+
+Fixed during review:
+
+- Password changes now atomically increment the account session version, invalidate previous HTTP tokens, disconnect the account's sockets, and issue a fresh cookie to the browser changing the password. Existing accounts default to session version zero. Refresh any open boards after changing a password.
+- Sessions accept HS256 only, require an expiration and valid user identifier, and reject deleted accounts. Connected sockets disconnect when their token expires.
+- Password validation enforces bcrypt's 72-byte UTF-8 limit; password-change attempts have a per-account limit.
+- Socket handlers return generic messages for internal failures and bound board-join frequency/concurrency.
+- Uploads have per-account rate limits and multipart part/field limits in addition to the existing file-size, type, and magic-byte checks.
+- API responses disable caching; frontend headers block framing and object embeds, restrict base URLs, and disable unnecessary browser permissions. This is a limited CSP, not a nonce-based script CSP.
+
+Validation: npm audit reported zero known advisories across production and development dependencies; TypeScript, ESLint, eight automated tests, and the production build passed. Tests cover HTTP/socket authentication, board permissions, invalid/revoked sessions, password rotation, Unicode password limits, and safe socket errors. Current local database/JWT secrets were absent from tracked files; `.env` and `.env.local` had no entries in the checked Git history. These checks do not establish the security of hosting-provider settings or all possible application behavior.
+
+Remaining release considerations:
+
+- **Uploaded image privacy:** `/uploads` uses public capability URLs, including images on private boards. Anyone who obtains a URL can fetch that image. Use authenticated access or expiring signed object URLs before storing sensitive content. Rate limits do not replace total storage quotas, account-abuse controls, or orphan-file cleanup.
+- **Deployment:** use the split frontend/backend setup above, or complete the Vercel backend/storage/shared-state migration first. Configure HTTPS origins, secure cookies, Atlas access rules, and persistent upload storage. Do not use localhost URLs in production frontend builds. Same-site app/API domains avoid third-party-cookie restrictions.
+- **Rate limiting:** current counters are process-local. Configure trusted reverse-proxy addresses for the actual backend host; blindly trusting forwarded headers lets clients spoof IPs. Use shared counters before scaling beyond one backend instance.
+- **Logout:** clearing the browser cookie does not revoke a copied JWT. Changing the password invalidates previous account tokens; per-session server-side logout revocation is not implemented.
+- **Release verification:** test registration, login/logout, two-user collaboration, editor/viewer access, sharing revocation, uploads, password change, and reconnect behavior against the deployed HTTPS origins. No deployed browser penetration test or load test was performed.
 
 ## Manual verification and screenshots
 

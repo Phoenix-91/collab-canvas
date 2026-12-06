@@ -28,7 +28,7 @@ export function createAuthRouter() {
       ...input,
       passwordHash: await bcrypt.hash(input.password, 12),
     });
-    cookie(res, user.id);
+    cookie(res, user.id, user.sessionVersion);
     ok(
       res,
       { _id: user.id, name: user.name, email: user.email, avatar: user.avatar, theme: user.theme },
@@ -40,7 +40,7 @@ export function createAuthRouter() {
     const user = await User.findOne({ email: input.email }).select('+passwordHash');
     if (!user || !(await bcrypt.compare(input.password, user.passwordHash)))
       return fail(401, 'Email or password is incorrect.');
-    cookie(res, user.id);
+    cookie(res, user.id, user.sessionVersion);
     ok(res, {
       _id: user.id,
       name: user.name,

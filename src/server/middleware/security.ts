@@ -4,6 +4,8 @@ import { HttpError } from '../lib/http.js';
 export const security: RequestHandler = (req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('X-Frame-Options', 'DENY');
+  if (req.path.startsWith('/api/')) res.setHeader('Cache-Control', 'no-store');
   if (req.headers.origin === env.CLIENT_URL) {
     res.setHeader('Access-Control-Allow-Origin', env.CLIENT_URL);
     res.setHeader('Access-Control-Allow-Credentials', 'true');

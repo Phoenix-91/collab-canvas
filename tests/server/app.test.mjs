@@ -13,7 +13,7 @@ process.env.COOKIE_SAME_SITE = 'lax';
 
 const { createApp } = await import('../../dist/server/app.js');
 const { createRealtimeServer } = await import('../../dist/websocket/index.js');
-const { User } = await import('../../dist/server/models/index.js');
+const { User, Board } = await import('../../dist/server/models/index.js');
 
 test('HTTP and Socket.IO retain their routing and authentication boundaries', async (t) => {
   const http = createServer();
@@ -98,7 +98,7 @@ test('HTTP and Socket.IO retain their routing and authentication boundaries', as
     reconnection: false,
     extraHeaders: {
       Origin: process.env.CLIENT_URL,
-      Cookie: `cc_session=${jwt.sign({ sub: '507f1f77bcf86cd799439011' }, process.env.JWT_SECRET)}`,
+      Cookie: `cc_session=${jwt.sign({ sub: '507f1f77bcf86cd799439011' }, process.env.JWT_SECRET, { expiresIn: '1h' })}`,
     },
   });
   t.after(() => client.disconnect());
@@ -112,4 +112,11 @@ test('HTTP and Socket.IO retain their routing and authentication boundaries', as
   assert.equal(result.ok, false);
   assert.match(result.error, /Join a board first/);
   assert.equal(client.connected, true);
+  t.mock.method(Board, 'findById', async () => {
+    throw new Error('private database connection details');
+  });
+  const rejectedJoin = await client
+    .timeout(2000)
+    .emitWithAck('board:join', '507f1f77bcf86cd799439012');
+  assert.deepEqual(rejectedJoin, { ok: false, error: 'Unable to join.' });
 });

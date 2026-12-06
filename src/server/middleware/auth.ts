@@ -1,8 +1,8 @@
 import type { RequestHandler } from 'express';
-import { tokenUser } from '../services/session.js';
-export const requireAuth: RequestHandler = (req, res, next) => {
+import { authenticatedSession } from '../services/session.js';
+export const requireAuth: RequestHandler = async (req, res, next) => {
   try {
-    res.locals.userId = tokenUser(req.headers.cookie);
+    res.locals.userId = (await authenticatedSession(req.headers.cookie)).userId;
     next();
   } catch (e) {
     next(e);

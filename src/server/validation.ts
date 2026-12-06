@@ -50,12 +50,20 @@ export const operationSchema = z.object({
   baseVersion: z.number().int().nonnegative(),
   object: objectSchema.optional(),
 });
+export const passwordSchema = z
+  .string()
+  .min(8)
+  .max(72)
+  .refine(
+    (value) => Buffer.byteLength(value, 'utf8') <= 72,
+    'Password must be at most 72 UTF-8 bytes.',
+  );
 export const credentials = z.object({
   email: z
     .string()
     .email()
     .max(254)
     .transform((s) => s.toLowerCase().trim()),
-  password: z.string().min(8).max(72),
+  password: passwordSchema,
 });
 export const position = z.object({ x: coordinate, y: coordinate });

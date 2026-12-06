@@ -32,7 +32,7 @@ export function createApp(io: Server) {
   );
   app.use(createAuthRouter());
   app.use('/api', requireAuth);
-  app.use(createUsersRouter());
+  app.use(createUsersRouter(io));
   app.use(createBoardsRouter(io));
   app.use(createCommentsRouter(io));
   app.use(createUploadsRouter());

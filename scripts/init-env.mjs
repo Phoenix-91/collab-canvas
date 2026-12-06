@@ -2,10 +2,7 @@ import { readFile, writeFile, access } from 'node:fs/promises';
 import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 const root = new URL('../', import.meta.url);
-for (const [target, example] of [
-  ['.env', '.env.server.example'],
-  ['.env.local', '.env.example'],
-]) {
+for (const [target, example] of [['.env', '.env.example']]) {
   const destination = new URL(target, root);
   try {
     await access(destination);
@@ -19,3 +16,4 @@ for (const [target, example] of [
     console.log(`Created ${fileURLToPath(destination)} (secrets not printed).`);
   }
 }
+console.log('Set MONGODB_URI to your Atlas connection string in .env, then run npm run db:check.');
