@@ -2,6 +2,12 @@
 
 **Make room for better ideas.** A Next.js App Router whiteboard with a separate Express API, MongoDB persistence, and Socket.IO collaboration.
 
+## Architecture
+
+![CollabCanvas architecture diagram](public/archi.png)
+
+[View the full-size architecture diagram](public/archi.png).
+
 ## Project structure
 
 All application source lives under `src/`. The repository has one root package; there are no nested client or backend packages.
