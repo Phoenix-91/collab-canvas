@@ -2,7 +2,7 @@ import { Router } from 'express';
 import type { Server } from 'socket.io';
 import { z } from 'zod';
 import { Board, Comment, Favorite, User } from '../models/index.js';
-import { objectSchema } from '../validation.js';
+import { objectSchema, backgroundSchema } from '../validation.js';
 import { access, roleOf, serialize } from '../services/boards.js';
 import { operate } from '../services/operations.js';
 import { fail, ok } from '../lib/http.js';
@@ -21,6 +21,7 @@ export function createBoardsRouter(io: Server) {
       .object({
         title: z.string().trim().min(1).max(120).default('Untitled canvas'),
         objects: z.array(objectSchema).max(1000).default([]),
+        background: backgroundSchema.optional(),
       })
       .parse(req.body);
     if (new Set(input.objects.map((o) => o.id)).size !== input.objects.length)
@@ -41,6 +42,7 @@ export function createBoardsRouter(io: Server) {
     const input = z
       .object({
         title: z.string().trim().min(1).max(120).optional(),
+        background: backgroundSchema.optional(),
         thumbnail: z
           .string()
           .max(500000)
@@ -69,6 +71,7 @@ export function createBoardsRouter(io: Server) {
       title: (board.title + ' — copy').slice(0, 120),
       objects: board.objects,
       thumbnail: board.thumbnail,
+      background: board.background,
       owner: uid(res),
     });
     ok(res, await serialize(copy, uid(res)), 201);

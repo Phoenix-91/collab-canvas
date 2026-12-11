@@ -1,4 +1,6 @@
 export type Role = 'owner' | 'editor' | 'viewer';
+export type ConnectorRouting = 'elbow' | 'curved' | 'straight';
+export type CanvasBackground = { color: string; pattern: 'dots' | 'grid' | 'none' };
 export type Style = {
   fill: string;
   stroke: string;
@@ -25,7 +27,7 @@ export type CanvasObject = Base &
     | { type: 'shape'; shape: 'rectangle' | 'rounded' | 'circle' | 'triangle' | 'diamond' }
     | { type: 'line' | 'arrow' | 'pen'; points: number[] }
     | { type: 'image'; src: string }
-    | { type: 'connector'; from: string; to: string }
+    | { type: 'connector'; from: string; to: string; routing?: ConnectorRouting }
   );
 export type User = {
   _id: string;
@@ -41,6 +43,7 @@ export type Board = {
   collaborators: { user: User; role: 'editor' | 'viewer' }[];
   objects: CanvasObject[];
   thumbnail: string;
+  background?: CanvasBackground;
   visibility: 'private' | 'link';
   linkRole: 'editor' | 'viewer';
   updatedAt: string;

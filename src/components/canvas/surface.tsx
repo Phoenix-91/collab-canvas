@@ -1,5 +1,5 @@
 'use client';
-import { memo, useEffect, useRef, useState, useCallback } from 'react';
+import { memo, useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import {
   Stage,
   Layer,
@@ -13,8 +13,8 @@ import {
   Transformer,
 } from 'react-konva';
 import Konva from 'konva';
-import type { CanvasObject, Style } from '@/types/canvas';
-import { defaultStyle } from '@/types/canvas';
+import type { CanvasObject, Style, ConnectorRouting, CanvasBackground } from '@/types/canvas';
+import { canBind, connectorPoints, objectBounds } from '@/lib/connectors';
 import { useCanvas } from '@/store/canvas-store';
 import { SERVER } from '@/lib/api';
 import { useNotice } from '@/components/ui';
@@ -26,6 +26,8 @@ type Props = {
   editable: boolean;
   style: Style;
   shape: string;
+  routing: ConnectorRouting;
+  background: CanvasBackground;
   put: (object: CanvasObject) => Promise<boolean>;
   remove: (id: string) => Promise<void>;
   editText: (object: CanvasObject) => void;
@@ -66,6 +68,7 @@ const ObjectNode = memo(function ObjectNode({
   onErase,
   tool,
   onDrag,
+  onGeometry,
 }: {
   object: CanvasObject;
   editable: boolean;
@@ -75,6 +78,7 @@ const ObjectNode = memo(function ObjectNode({
   onErase: (id: string) => void;
   tool: string;
   onDrag: (id: string, dx: number, dy: number, finish: boolean) => void;
+  onGeometry: () => void;
 }) {
   const stroke = o.style.stroke;
   const fill = o.style.fill;
@@ -126,6 +130,7 @@ const ObjectNode = memo(function ObjectNode({
             : base,
         );
       }}
+      onTransform={onGeometry}
     >
       {(o.type === 'sticky' || o.type === 'text') && (
         <>
@@ -249,6 +254,8 @@ export function CanvasSurface({
   editable,
   style,
   shape,
+  routing,
+  background,
   put,
   remove,
   editText,
@@ -267,8 +274,74 @@ export function CanvasSurface({
   const dragSelect = useRef<{ x: number; y: number } | null>(null);
   const [isDrawing, setIsDrawing] = useState(false);
   const connectorStart = useRef<string | null>(null);
+  const [sourceId, setSourceId] = useState<string | null>(null);
+  const [hoverId, setHoverId] = useState<string | null>(null);
+  const preview = useRef<Konva.Arrow>(null);
+  const [spacePan, setSpacePan] = useState(false);
+  const middlePan = useRef(false);
+  const currentView = useRef(view);
+  currentView.current = view;
+  const viewFrame = useRef(0);
+  const scheduleView = (next: View) => {
+    currentView.current = next;
+    if (!viewFrame.current)
+      viewFrame.current = requestAnimationFrame(() => {
+        viewFrame.current = 0;
+        setView(currentView.current);
+      });
+  };
+  const sortedObjects = useMemo(() => [...objects].sort((a, b) => a.order - b.order), [objects]);
+  const byId = useMemo(() => new Map(objects.map((o) => [o.id, o])), [objects]);
+  const routes = useMemo(
+    () =>
+      new Map(
+        objects.flatMap((o) => {
+          if (o.type !== 'connector') return [];
+          const from = byId.get(o.from),
+            to = byId.get(o.to);
+          return from && to ? [[o.id, connectorPoints(from, to, o.routing, objects)] as const] : [];
+        }),
+      ),
+    [objects, byId],
+  );
   const pinch = useRef<{ distance: number; center: { x: number; y: number } } | null>(null);
   const notify = useNotice((s) => s.notify);
+  useEffect(() => {
+    const down = (event: KeyboardEvent) => {
+      if (
+        event.code !== 'Space' ||
+        (event.target as HTMLElement).closest(
+          'input,textarea,select,button,[contenteditable=true],dialog',
+        )
+      )
+        return;
+      event.preventDefault();
+      setSpacePan(true);
+    };
+    const up = (event: KeyboardEvent) => {
+      if (event.code === 'Space') setSpacePan(false);
+    };
+    const blur = () => {
+      setSpacePan(false);
+      middlePan.current = false;
+    };
+    window.addEventListener('keydown', down);
+    window.addEventListener('keyup', up);
+    window.addEventListener('blur', blur);
+    return () => {
+      cancelAnimationFrame(viewFrame.current);
+      window.removeEventListener('keydown', down);
+      window.removeEventListener('keyup', up);
+      window.removeEventListener('blur', blur);
+    };
+  }, []);
+  useEffect(() => {
+    if (tool !== 'connector' || !editable) {
+      connectorStart.current = null;
+      setSourceId(null);
+      setHoverId(null);
+    }
+  }, [tool, editable]);
   useEffect(() => {
     const resize = () => setSize({ width: window.innerWidth, height: window.innerHeight });
     resize();
@@ -277,6 +350,7 @@ export function CanvasSurface({
   }, []);
   useEffect(() => {
     const nodes = selected
+      .filter((id) => byId.get(id)?.type !== 'connector')
       .map((id) => stageRef.current?.findOne('#' + id))
       .filter((n): n is Konva.Node => !!n);
     transformer.current?.nodes(nodes);
@@ -285,8 +359,48 @@ export function CanvasSurface({
   const point = () => {
     const stage = stageRef.current;
     const p = stage?.getPointerPosition();
-    return p ? { x: (p.x - view.x) / view.scale, y: (p.y - view.y) / view.scale } : { x: 0, y: 0 };
+    const v = currentView.current;
+    return p ? { x: (p.x - v.x) / v.scale, y: (p.y - v.y) / v.scale } : { x: 0, y: 0 };
   };
+  const targetAt = (p: { x: number; y: number }, exclude?: string) =>
+    [...useCanvas.getState().objects].reverse().find((o) => {
+      if (!canBind(o) || o.id === exclude) return false;
+      const b = objectBounds(o, 12 / currentView.current.scale);
+      return p.x >= b.left && p.x <= b.right && p.y >= b.top && p.y <= b.bottom;
+    });
+  const refreshConnections = useCallback(() => {
+    const all = useCanvas.getState().objects;
+    const nodes = new Map(
+      stageRef.current
+        ?.getLayers()[0]
+        ?.getChildren()
+        .map((n) => [n.id(), n]) || [],
+    );
+    const live = all.map((o) => {
+      if (!canBind(o)) return o;
+      const n = nodes.get(o.id);
+      return n
+        ? {
+            ...o,
+            x: n.x(),
+            y: n.y(),
+            width: o.width * n.scaleX(),
+            height: o.height * n.scaleY(),
+            rotation: n.rotation(),
+          }
+        : o;
+    });
+    const map = new Map(live.map((o) => [o.id, o]));
+    for (const o of all) {
+      if (o.type !== 'connector') continue;
+      const from = map.get(o.from),
+        to = map.get(o.to);
+      if (from && to)
+        (nodes.get(o.id) as Konva.Arrow | undefined)?.points(
+          connectorPoints(from, to, o.routing, live),
+        );
+    }
+  }, [stageRef]);
   const base = (
     x: number,
     y: number,
@@ -315,26 +429,6 @@ export function CanvasSurface({
     (id: string, shift: boolean) => {
       const state = useCanvas.getState();
       if (state.tool === 'connector' && editable) {
-        if (!connectorStart.current) {
-          connectorStart.current = id;
-          notify('Now select the shape to connect to.');
-        } else if (connectorStart.current !== id) {
-          void put({
-            id: crypto.randomUUID(),
-            type: 'connector',
-            from: connectorStart.current,
-            to: id,
-            x: 0,
-            y: 0,
-            width: 1,
-            height: 1,
-            rotation: 0,
-            version: 0,
-            order: Date.now(),
-            style: { ...defaultStyle, fill: 'transparent', stroke: style.stroke, strokeWidth: 2 },
-          });
-          connectorStart.current = null;
-        }
         return;
       }
       if (shift)
@@ -345,7 +439,7 @@ export function CanvasSurface({
         );
       else if (!state.selected.includes(id)) select([id]);
     },
-    [editable, put, select, style.stroke, notify],
+    [editable, select],
   );
   const onMove = useCallback(
     (o: CanvasObject) => {
@@ -365,17 +459,35 @@ export function CanvasSurface({
       const ids = state.selected.includes(id) ? state.selected : [id];
       for (const oid of ids) {
         const o = state.objects.find((v) => v.id === oid);
-        if (!o) continue;
+        if (!o || o.type === 'connector') continue;
         if (oid !== id)
           stageRef.current?.findOne('#' + oid)?.position({ x: o.x + dx, y: o.y + dy });
         if (finish) void put({ ...o, x: o.x + dx, y: o.y + dy });
       }
+      refreshConnections();
     },
-    [put],
+    [put, refreshConnections, stageRef],
   );
   function down(e: Konva.KonvaEventObject<MouseEvent | TouchEvent>) {
-    if (tool === 'hand') return;
+    if ('button' in e.evt && e.evt.button === 1) {
+      e.evt.preventDefault();
+      middlePan.current = true;
+      stageRef.current?.draggable(true);
+      stageRef.current?.startDrag();
+      return;
+    }
+    if (tool === 'hand' || spacePan) return;
+    if ('button' in e.evt && e.evt.button !== 0) return;
     const p = point();
+    if (tool === 'connector' && editable) {
+      const target = targetAt(p);
+      if (target && !connectorStart.current) {
+        connectorStart.current = target.id;
+        setSourceId(target.id);
+      } else if (!target && !connectorStart.current)
+        notify('Start on a shape or sticky note, then drag to another.');
+      return;
+    }
     const blank = e.target === e.target.getStage();
     if (tool === 'select' && blank) {
       select([]);
@@ -427,8 +539,33 @@ export function CanvasSurface({
   function move() {
     const p = point();
     onCursor(p);
+    if (tool === 'connector' && editable) {
+      const target = targetAt(p, connectorStart.current || undefined);
+      setHoverId(target?.id || null);
+      const source = byId.get(connectorStart.current || '');
+      if (source) {
+        const end: CanvasObject = target || {
+          ...source,
+          id: 'preview',
+          x: p.x,
+          y: p.y,
+          width: 1,
+          height: 1,
+          rotation: 0,
+        };
+        preview.current?.setAttrs({
+          points: connectorPoints(source, end, routing, objects),
+          visible: true,
+        });
+      }
+    }
     if (draft.current) {
       const d = draft.current;
+      const lastX = d.points[d.points.length - 2],
+        lastY = d.points[d.points.length - 1];
+      if (Math.hypot(p.x - d.x - lastX, p.y - d.y - lastY) < 1.5 / currentView.current.scale)
+        return;
+      if (d.points.length >= 39998) return;
       d.points.push(p.x - d.x, p.y - d.y);
       pen.current?.points(d.points);
       pen.current?.getLayer()?.batchDraw();
@@ -444,6 +581,35 @@ export function CanvasSurface({
     }
   }
   function up() {
+    if (middlePan.current) {
+      middlePan.current = false;
+      stageRef.current?.stopDrag();
+      stageRef.current?.draggable(tool === 'hand' || spacePan);
+      return;
+    }
+    if (tool === 'connector' && connectorStart.current && editable) {
+      const target = targetAt(point(), connectorStart.current);
+      if (target) {
+        const object: CanvasObject = {
+          ...base(0, 0),
+          type: 'connector',
+          from: connectorStart.current,
+          to: target.id,
+          routing,
+          width: 1,
+          height: 1,
+          style: { ...style, fill: 'transparent' },
+        };
+        connectorStart.current = null;
+        setSourceId(null);
+        setHoverId(null);
+        void put(object).then((ok) => {
+          if (ok) select([object.id]);
+        });
+        useCanvas.getState().setTool('select');
+      }
+      return;
+    }
     if (draft.current) {
       const d = draft.current;
       const xs = d.points.filter((_, i) => i % 2 === 0),
@@ -476,8 +642,15 @@ export function CanvasSurface({
   }
   return (
     <div
-      className={'canvas-surface tool-' + tool}
+      className={'canvas-surface tool-' + (spacePan ? 'hand' : tool)}
       style={{
+        backgroundColor: background.color === 'auto' ? 'var(--bg)' : background.color,
+        backgroundImage:
+          background.pattern === 'none'
+            ? 'none'
+            : background.pattern === 'grid'
+              ? 'linear-gradient(#88888830 1px, transparent 1px), linear-gradient(90deg, #88888830 1px, transparent 1px)'
+              : undefined,
         backgroundPosition: `${view.x}px ${view.y}px`,
         backgroundSize: `${22 * view.scale}px ${22 * view.scale}px`,
       }}
@@ -497,24 +670,50 @@ export function CanvasSurface({
         y={view.y}
         scaleX={view.scale}
         scaleY={view.scale}
-        draggable={tool === 'hand'}
+        draggable={tool === 'hand' || spacePan}
+        onDragMove={(e) => {
+          if (e.target === e.target.getStage())
+            scheduleView({ x: e.target.x(), y: e.target.y(), scale: currentView.current.scale });
+        }}
         onDragEnd={(e) => {
           if (e.target === e.target.getStage())
-            setView({ x: e.target.x(), y: e.target.y(), scale: view.scale });
+            scheduleView({ x: e.target.x(), y: e.target.y(), scale: currentView.current.scale });
         }}
         onWheel={(e) => {
           e.evt.preventDefault();
           const stage = stageRef.current;
           const pointer = stage?.getPointerPosition();
           if (!pointer) return;
-          const scale = Math.max(0.1, Math.min(4, view.scale * (e.evt.deltaY > 0 ? 0.9 : 1.1)));
+          const v = currentView.current;
+          const unit = e.evt.deltaMode === 1 ? 16 : e.evt.deltaMode === 2 ? size.height : 1;
+          if (!e.evt.ctrlKey && !e.evt.metaKey) {
+            scheduleView({
+              ...v,
+              x: v.x - (e.evt.shiftKey ? e.evt.deltaY : e.evt.deltaX) * unit,
+              y: v.y - (e.evt.shiftKey ? 0 : e.evt.deltaY) * unit,
+            });
+            return;
+          }
+          const scale = Math.max(
+            0.1,
+            Math.min(
+              4,
+              v.scale * Math.exp(-Math.max(-100, Math.min(100, e.evt.deltaY * unit)) * 0.01),
+            ),
+          );
           const p = point();
-          setView({ x: pointer.x - p.x * scale, y: pointer.y - p.y * scale, scale });
+          scheduleView({ x: pointer.x - p.x * scale, y: pointer.y - p.y * scale, scale });
         }}
         onMouseDown={down}
         onMouseMove={move}
         onMouseUp={up}
         onTouchStart={(e) => {
+          if (e.evt.touches.length > 1) {
+            draft.current = null;
+            dragSelect.current = null;
+            marquee.current?.visible(false);
+            setIsDrawing(false);
+          }
           if (e.evt.touches.length === 1) down(e);
         }}
         onTouchMove={(e) => {
@@ -527,12 +726,12 @@ export function CanvasSurface({
             if (pinch.current) {
               const scale = Math.max(
                 0.1,
-                Math.min(4, (view.scale * distance) / pinch.current.distance),
+                Math.min(4, (currentView.current.scale * distance) / pinch.current.distance),
               );
               const old = pinch.current.center;
-              setView({
-                x: center.x - ((old.x - view.x) * scale) / view.scale,
-                y: center.y - ((old.y - view.y) * scale) / view.scale,
+              scheduleView({
+                x: center.x - ((old.x - currentView.current.x) * scale) / currentView.current.scale,
+                y: center.y - ((old.y - currentView.current.y) * scale) / currentView.current.scale,
                 scale,
               });
             }
@@ -545,49 +744,58 @@ export function CanvasSurface({
         }}
       >
         <Layer>
-          {[...objects]
-            .sort((a, b) => a.order - b.order)
-            .map((o) =>
-              o.type === 'connector' ? (
-                (() => {
-                  const from = objects.find((n) => n.id === o.from),
-                    to = objects.find((n) => n.id === o.to);
-                  return from && to ? (
-                    <Arrow
-                      key={o.id}
-                      id={o.id}
-                      points={[
-                        from.x + from.width / 2,
-                        from.y + from.height / 2,
-                        to.x + to.width / 2,
-                        to.y + to.height / 2,
-                      ]}
-                      stroke={o.style.stroke}
-                      fill={o.style.stroke}
-                      strokeWidth={o.style.strokeWidth}
-                      opacity={o.style.opacity}
-                      hitStrokeWidth={15}
-                      onClick={() =>
-                        tool === 'eraser' && editable ? void remove(o.id) : select([o.id])
-                      }
-                      onTap={() => select([o.id])}
-                    />
-                  ) : null;
-                })()
-              ) : (
-                <ObjectNode
-                  key={o.id}
-                  object={o}
-                  editable={editable}
-                  tool={tool}
-                  onSelect={onSelect}
-                  onMove={onMove}
-                  onEdit={editText}
-                  onErase={onErase}
-                  onDrag={onDrag}
-                />
-              ),
-            )}
+          {sortedObjects.map((o) =>
+            o.type === 'connector' ? (
+              (() => {
+                const from = byId.get(o.from),
+                  to = byId.get(o.to);
+                return from && to ? (
+                  <Arrow
+                    key={o.id}
+                    id={o.id}
+                    points={routes.get(o.id) || []}
+                    bezier={o.routing === 'curved'}
+                    lineJoin="round"
+                    lineCap="round"
+                    pointerLength={12}
+                    pointerWidth={10}
+                    shadowColor="#635bff"
+                    shadowBlur={selected.includes(o.id) ? 6 : 0}
+                    stroke={o.style.stroke}
+                    fill={o.style.stroke}
+                    strokeWidth={o.style.strokeWidth}
+                    opacity={o.style.opacity}
+                    hitStrokeWidth={15}
+                    onClick={(e) => {
+                      e.cancelBubble = true;
+                      if (tool === 'connector') return;
+                      if (tool === 'eraser' && editable) void remove(o.id);
+                      else select([o.id]);
+                    }}
+                    onTap={(e) => {
+                      e.cancelBubble = true;
+                      if (tool === 'connector') return;
+                      if (tool === 'eraser' && editable) void remove(o.id);
+                      else select([o.id]);
+                    }}
+                  />
+                ) : null;
+              })()
+            ) : (
+              <ObjectNode
+                key={o.id}
+                object={o}
+                editable={editable && !spacePan}
+                tool={tool}
+                onSelect={onSelect}
+                onMove={onMove}
+                onEdit={editText}
+                onErase={onErase}
+                onDrag={onDrag}
+                onGeometry={refreshConnections}
+              />
+            ),
+          )}
           <Transformer
             ref={transformer}
             enabledAnchors={editable && tool === 'select' ? undefined : []}
@@ -601,8 +809,101 @@ export function CanvasSurface({
               newBox.width < 20 || newBox.height < 20 ? oldBox : newBox
             }
           />
+          {editable &&
+            tool === 'select' &&
+            selected.length === 1 &&
+            (() => {
+              const o = byId.get(selected[0]);
+              if (!o || o.type !== 'connector') return null;
+              const points = routes.get(o.id);
+              if (!points) return null;
+              return (['from', 'to'] as const).map((end, i) => (
+                <Ellipse
+                  key={end}
+                  name="export-ui"
+                  x={points[i ? points.length - 2 : 0]}
+                  y={points[i ? points.length - 1 : 1]}
+                  radiusX={7 / view.scale}
+                  radiusY={7 / view.scale}
+                  fill="white"
+                  stroke="#635bff"
+                  strokeWidth={2 / view.scale}
+                  draggable
+                  onMouseDown={(e) => {
+                    e.cancelBubble = true;
+                  }}
+                  onTouchStart={(e) => {
+                    e.cancelBubble = true;
+                  }}
+                  onDragMove={(e) => {
+                    e.cancelBubble = true;
+                    const target = targetAt(
+                      { x: e.target.x(), y: e.target.y() },
+                      end === 'from' ? o.to : o.from,
+                    );
+                    setHoverId(target?.id || null);
+                    if (target) {
+                      const from = end === 'from' ? target : byId.get(o.from),
+                        to = end === 'to' ? target : byId.get(o.to);
+                      if (from && to)
+                        (stageRef.current?.findOne('#' + o.id) as Konva.Arrow)?.points(
+                          connectorPoints(from, to, o.routing, objects),
+                        );
+                    }
+                  }}
+                  onDragEnd={(e) => {
+                    e.cancelBubble = true;
+                    const target = targetAt(
+                      { x: e.target.x(), y: e.target.y() },
+                      end === 'from' ? o.to : o.from,
+                    );
+                    setHoverId(null);
+                    e.target.position({
+                      x: points[i ? points.length - 2 : 0],
+                      y: points[i ? points.length - 1 : 1],
+                    });
+                    refreshConnections();
+                    if (target) void put({ ...o, [end]: target.id });
+                    else notify('Drop the endpoint on a shape to reconnect it.');
+                  }}
+                />
+              ));
+            })()}
         </Layer>
         <Layer listening={false}>
+          {[sourceId, hoverId]
+            .filter((id): id is string => !!id)
+            .map((id) => {
+              const o = byId.get(id);
+              if (!o) return null;
+              const b = objectBounds(o, 5);
+              return (
+                <Rect
+                  key={id}
+                  x={b.left}
+                  y={b.top}
+                  width={b.right - b.left}
+                  height={b.bottom - b.top}
+                  stroke="#635bff"
+                  strokeWidth={2 / view.scale}
+                  dash={[5 / view.scale, 4 / view.scale]}
+                  cornerRadius={5}
+                />
+              );
+            })}
+          {sourceId && (
+            <Arrow
+              ref={preview}
+              points={[]}
+              stroke={style.stroke}
+              fill={style.stroke}
+              strokeWidth={style.strokeWidth}
+              opacity={0.65}
+              bezier={routing === 'curved'}
+              dash={[6, 4]}
+              lineJoin="round"
+            />
+          )}
           {isDrawing && draft.current && (
             <Line
               ref={pen}

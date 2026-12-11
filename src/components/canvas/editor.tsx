@@ -36,13 +36,14 @@ import {
 import { useBoard } from '@/hooks/use-board';
 import { useCanvas, Tool } from '@/store/canvas-store';
 import { api } from '@/lib/api';
-import type { CanvasObject, Style } from '@/types/canvas';
+import type { CanvasObject, Style, ConnectorRouting } from '@/types/canvas';
 import { defaultStyle } from '@/types/canvas';
 import { makeTemplate, templates } from '@/lib/templates';
 import { CanvasSurface } from './surface';
 import { Modal, Toast, ThemeInit, useNotice, applyTheme } from '@/components/ui';
 import { ShareDialog } from '@/components/boards/share-dialog';
 import { CommentsPanel } from './comments-panel';
+import { BackgroundDialog } from './background-dialog';
 const tools: { id: Tool; name: string; key: string; icon: typeof Pencil }[] = [
   { id: 'select', name: 'Select', key: 'V', icon: MousePointer2 },
   { id: 'hand', name: 'Hand', key: 'H', icon: Hand },
@@ -50,7 +51,7 @@ const tools: { id: Tool; name: string; key: string; icon: typeof Pencil }[] = [
   { id: 'shape', name: 'Shapes', key: 'R', icon: Shapes },
   { id: 'sticky', name: 'Sticky note', key: 'N', icon: StickyNote },
   { id: 'text', name: 'Text', key: 'T', icon: Type },
-  { id: 'connector', name: 'Connector', key: '', icon: GitBranch },
+  { id: 'connector', name: 'Connector', key: 'C', icon: GitBranch },
   { id: 'image', name: 'Image', key: '', icon: ImagePlus },
   { id: 'eraser', name: 'Eraser', key: 'E', icon: Eraser },
 ];
@@ -70,9 +71,10 @@ export default function Editor({ id }: { id: string }) {
   const [view, setView] = useState({ x: 0, y: 0, scale: 1 });
   const [style, setStyle] = useState<Style>({ ...defaultStyle, strokeWidth: 2 });
   const [shape, setShape] = useState('rectangle');
+  const [routing, setRouting] = useState<ConnectorRouting>('elbow');
   const [focus, setFocus] = useState(false);
   const [dialog, setDialog] = useState<
-    'share' | 'export' | 'shortcuts' | 'clear' | 'templates' | null
+    'share' | 'export' | 'shortcuts' | 'clear' | 'templates' | 'background' | null
   >(null);
   const [comments, setComments] = useState(false);
   const [editing, setEditing] = useState<CanvasObject | null>(null);
@@ -261,17 +263,25 @@ export default function Editor({ id }: { id: string }) {
       const transformer = stage.findOne('Transformer');
       const visible = transformer?.visible();
       transformer?.hide();
+      stage.find('.export-ui').forEach((node) => node.hide());
       const layers = stage.getLayers();
       layers[1]?.hide();
       const content = layers[0].getClientRect();
       const ratio = Math.min(2, 8000 / Math.max(content.width, content.height, 1));
-      const url = stage.toDataURL({
+      const image = stage.toCanvas({
         x: content.x - 30,
         y: content.y - 30,
         width: Math.max(100, content.width + 60),
         height: Math.max(100, content.height + 60),
         pixelRatio: ratio,
       });
+      const context = image.getContext('2d');
+      if (context) {
+        context.globalCompositeOperation = 'destination-over';
+        context.fillStyle = getComputedStyle(stage.container().parentElement!).backgroundColor;
+        context.fillRect(0, 0, image.width, image.height);
+      }
+      const url = image.toDataURL('image/png');
       if (visible) transformer?.show();
       layers[1]?.show();
       download((board?.title || 'canvas') + '.png', url);
@@ -281,6 +291,7 @@ export default function Editor({ id }: { id: string }) {
     } finally {
       stage.findOne('Transformer')?.show();
       stage.getLayers()[1]?.show();
+      stage.find('.export-ui').forEach((node) => node.show());
       setExporting(false);
     }
   }
@@ -314,6 +325,8 @@ export default function Editor({ id }: { id: string }) {
         editable={editable}
         style={style}
         shape={shape}
+        routing={routing}
+        background={board.background || { color: 'auto', pattern: 'dots' }}
         put={put}
         remove={remove}
         editText={editText}
@@ -382,6 +395,7 @@ export default function Editor({ id }: { id: string }) {
                 </button>
                 {editable && (
                   <>
+                    <button onClick={() => setDialog('background')}>Canvas background</button>
                     <button onClick={() => setDialog('templates')}>Insert template</button>
                     <button onClick={() => setDialog('clear')} className="danger">
                       Clear canvas
@@ -467,52 +481,83 @@ export default function Editor({ id }: { id: string }) {
       )}
       {!focus && (
         <>
-          {(tool === 'shape' || tool === 'pen' || tool === 'sticky') && editable && (
-            <div className="tool-options floating">
-              {tool === 'shape' && (
-                <select aria-label="Shape" value={shape} onChange={(e) => setShape(e.target.value)}>
-                  {['rectangle', 'rounded', 'circle', 'triangle', 'diamond', 'line', 'arrow'].map(
-                    (s) => (
-                      <option key={s} value={s}>
-                        {s}
-                      </option>
-                    ),
-                  )}
-                </select>
-              )}
-              {tool !== 'pen' &&
-                palette
-                  .slice(0, 4)
-                  .map((color) => (
-                    <button
-                      key={color}
-                      title={color}
-                      aria-label={'Fill ' + color}
-                      className={'swatch ' + (style.fill === color ? 'active' : '')}
-                      style={{ background: color }}
-                      onClick={() => setStyle((s) => ({ ...s, fill: color }))}
-                    />
-                  ))}
-              <input
-                type="color"
-                title="Stroke color"
-                aria-label="Stroke color"
-                value={style.stroke === 'transparent' ? '#191919' : style.stroke}
-                onChange={(e) => setStyle((s) => ({ ...s, stroke: e.target.value }))}
-              />
-              <input
-                type="range"
-                title="Stroke width"
-                aria-label="Stroke width"
-                min={1}
-                max={20}
-                value={style.strokeWidth}
-                onChange={(e) => setStyle((s) => ({ ...s, strokeWidth: Number(e.target.value) }))}
-              />
-            </div>
-          )}
+          {(tool === 'shape' || tool === 'pen' || tool === 'sticky' || tool === 'connector') &&
+            editable && (
+              <div className="tool-options floating">
+                {tool === 'connector' && (
+                  <select
+                    aria-label="Connector style"
+                    value={routing}
+                    onChange={(e) => setRouting(e.target.value as ConnectorRouting)}
+                  >
+                    <option value="elbow">Elbow</option>
+                    <option value="curved">Curved</option>
+                    <option value="straight">Straight</option>
+                  </select>
+                )}
+                {tool === 'shape' && (
+                  <select
+                    aria-label="Shape"
+                    value={shape}
+                    onChange={(e) => setShape(e.target.value)}
+                  >
+                    {['rectangle', 'rounded', 'circle', 'triangle', 'diamond', 'line', 'arrow'].map(
+                      (s) => (
+                        <option key={s} value={s}>
+                          {s}
+                        </option>
+                      ),
+                    )}
+                  </select>
+                )}
+                {tool !== 'pen' &&
+                  tool !== 'connector' &&
+                  palette
+                    .slice(0, 4)
+                    .map((color) => (
+                      <button
+                        key={color}
+                        title={color}
+                        aria-label={'Fill ' + color}
+                        className={'swatch ' + (style.fill === color ? 'active' : '')}
+                        style={{ background: color }}
+                        onClick={() => setStyle((s) => ({ ...s, fill: color }))}
+                      />
+                    ))}
+                <input
+                  type="color"
+                  title="Stroke color"
+                  aria-label="Stroke color"
+                  value={style.stroke === 'transparent' ? '#191919' : style.stroke}
+                  onChange={(e) => setStyle((s) => ({ ...s, stroke: e.target.value }))}
+                />
+                <input
+                  type="range"
+                  title="Stroke width"
+                  aria-label="Stroke width"
+                  min={1}
+                  max={20}
+                  value={style.strokeWidth}
+                  onChange={(e) => setStyle((s) => ({ ...s, strokeWidth: Number(e.target.value) }))}
+                />
+              </div>
+            )}
           {first && editable && tool === 'select' && (
             <div className="selection-toolbar floating">
+              {first.type === 'connector' && (
+                <select
+                  aria-label="Selected connector style"
+                  value={first.routing || 'elbow'}
+                  onChange={(e) => {
+                    setRouting(e.target.value as ConnectorRouting);
+                    void put({ ...first, routing: e.target.value as ConnectorRouting });
+                  }}
+                >
+                  <option value="elbow">Elbow</option>
+                  <option value="curved">Curved</option>
+                  <option value="straight">Straight</option>
+                </select>
+              )}
               <label title="Fill / text color">
                 <input
                   type="color"
@@ -766,7 +811,13 @@ export default function Editor({ id }: { id: string }) {
                   new Blob(
                     [
                       JSON.stringify(
-                        { format: 'collabcanvas', version: 1, title: board.title, objects },
+                        {
+                          format: 'collabcanvas',
+                          version: 1,
+                          title: board.title,
+                          background: board.background || { color: 'auto', pattern: 'dots' },
+                          objects,
+                        },
                         null,
                         2,
                       ),
@@ -782,7 +833,7 @@ export default function Editor({ id }: { id: string }) {
             </button>
           </div>
           <p className="small muted">
-            PNG uses a transparent background. PDF export is outside this version’s scope.
+            PNG includes the canvas color without guide dots or grid lines.
           </p>
         </Modal>
       )}
@@ -792,6 +843,8 @@ export default function Editor({ id }: { id: string }) {
             {[
               ['Select', 'V'],
               ['Pan / hand', 'H'],
+              ['Temporary pan', 'Hold Space / middle mouse'],
+              ['Connector', 'C'],
               ['Pen', 'P'],
               ['Shapes', 'R'],
               ['Sticky note', 'N'],
@@ -805,7 +858,8 @@ export default function Editor({ id }: { id: string }) {
               ['Select all', '⌘ / Ctrl A'],
               ['Multi-select', 'Shift + click'],
               ['Edit text', 'Double-click'],
-              ['Zoom', 'Scroll / pinch'],
+              ['Pan', 'Scroll / two-finger swipe'],
+              ['Zoom', 'Ctrl / ⌘ + scroll / pinch'],
             ].map(([label, key]) => (
               <div key={label}>
                 <span>{label}</span>
@@ -856,6 +910,18 @@ export default function Editor({ id }: { id: string }) {
             ))}
           </div>
         </Modal>
+      )}
+      {dialog === 'background' && editable && (
+        <BackgroundDialog
+          background={board.background || { color: 'auto', pattern: 'dots' }}
+          onClose={() => setDialog(null)}
+          onSave={async (background) => {
+            if (!isDemo)
+              await api('/boards/' + id, { method: 'PATCH', body: JSON.stringify({ background }) });
+            setBoard((current) => (current ? { ...current, background } : current));
+            notify(isDemo ? 'Background applied to this demo.' : 'Canvas background saved.');
+          }}
+        />
       )}
       {comments && !isDemo && (
         <CommentsPanel

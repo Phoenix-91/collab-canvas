@@ -273,7 +273,7 @@ export function Workspace() {
                     Back to the canvas <ChevronRight size={16} />
                   </span>
                 </div>
-                <BoardPreview objects={boards[0].objects} />
+                <BoardPreview objects={boards[0].objects} background={boards[0].background} />
               </Link>
             )}
             {section === 'Templates' ? (
@@ -325,7 +325,7 @@ export function Workspace() {
                   {filtered.map((b) => (
                     <article className="board-card" key={b._id}>
                       <Link className="board-card-art dots" href={'/board/' + b._id}>
-                        <BoardPreview objects={b.objects} />
+                        <BoardPreview objects={b.objects} background={b.background} />
                         {!b.objects.length && (
                           <span className="blank-preview">A world of possibility.</span>
                         )}

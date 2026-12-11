@@ -1,6 +1,10 @@
 import { z } from 'zod';
 const coordinate = z.number().finite().min(-1000000).max(1000000);
 const color = z.string().regex(/^(#[0-9a-fA-F]{6}|transparent)$/);
+export const backgroundSchema = z.object({
+  color: z.string().regex(/^(#[0-9a-fA-F]{6}|auto)$/),
+  pattern: z.enum(['dots', 'grid', 'none']),
+});
 const base = {
   id: z.string().uuid(),
   x: coordinate,
@@ -41,6 +45,7 @@ export const objectSchema = z.discriminatedUnion('type', [
     type: z.literal('connector'),
     from: z.string().uuid(),
     to: z.string().uuid(),
+    routing: z.enum(['elbow', 'curved', 'straight']).optional(),
   }),
 ]);
 export const operationSchema = z.object({

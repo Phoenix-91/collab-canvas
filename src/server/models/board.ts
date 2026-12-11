@@ -12,6 +12,10 @@ const boardSchema = new Schema(
     ],
     objects: { type: [Schema.Types.Mixed], default: [] },
     thumbnail: { type: String, default: '' },
+    background: {
+      color: { type: String, default: 'auto' },
+      pattern: { type: String, enum: ['dots', 'grid', 'none'], default: 'dots' },
+    },
     visibility: { type: String, enum: ['private', 'link'], default: 'private' },
     linkRole: { type: String, enum: ['editor', 'viewer'], default: 'viewer' },
   },

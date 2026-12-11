@@ -2048,3 +2048,45 @@ textarea:focus {
     font-size: 13px;
   }
 }
+.background-settings {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.background-settings legend {
+  font-size: 14px;
+  margin-bottom: 12px;
+}
+.background-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+.background-swatch {
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 11px;
+}
+.background-swatch.active {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.background-preview {
+  height: 110px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background-size: 22px 22px;
+}
+@media (max-width: 540px) {
+  .dock-tool:nth-child(7) {
+    display: flex;
+  }
+  .selection-toolbar {
+    overflow-x: auto;
+    justify-content: flex-start;
+  }
+}
