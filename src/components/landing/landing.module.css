@@ -1,0 +1,1178 @@
+:global(html):has(.landing) {
+  /* Keep the document and scrollbar light without changing the saved studio theme. */
+  --bg: #fafbf8;
+  --surface: #ffffff;
+  --text: #20231f;
+  --muted: #71717a;
+  --border: #e5e5e1;
+  color-scheme: light;
+}
+
+.landing {
+  --bg: #fafbf8;
+  --text: #20231f;
+  --accent: #334de5;
+  background: var(--bg);
+  color: var(--text);
+  overflow: clip;
+}
+.landing :where(h1, h2, h3) {
+  letter-spacing: -0.065em;
+}
+.landing p {
+  text-wrap: pretty;
+}
+.buttonDark:active,
+.buttonBlue:active,
+.buttonOutline:active {
+  transform: translateY(1px);
+}
+.landing section,
+.landing main {
+  scroll-margin-top: 100px;
+}
+.landing :focus-visible {
+  outline: 3px solid #f08a42;
+  outline-offset: 5px;
+}
+.header {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 50;
+  height: 86px;
+  padding: 0 max(4.4vw, calc((100vw - 1440px) / 2));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 25px;
+  background: #fafbf8f2;
+  backdrop-filter: blur(16px);
+  border-bottom: 1px solid #20231f12;
+}
+.navigation,
+.navActions {
+  display: flex;
+  align-items: center;
+  gap: 30px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.navigation a:hover,
+.signIn:hover,
+.footer > a:hover {
+  color: #334de5;
+}
+.buttonDark,
+.buttonBlue,
+.buttonOutline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 50px;
+  padding: 14px 23px;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 700;
+  transition:
+    background 0.2s,
+    transform 0.2s,
+    box-shadow 0.2s;
+}
+.buttonDark {
+  background: #20231f;
+  color: white;
+}
+.buttonBlue {
+  background: #334de5;
+  color: white;
+}
+.buttonOutline {
+  border: 1px solid #bfc3bb;
+}
+.buttonDark:hover,
+.buttonBlue:hover {
+  background: #2437b2;
+  transform: translateY(-2px);
+  box-shadow: 0 5px 0 #20231f15;
+}
+.buttonOutline:hover {
+  background: #e9eddf;
+  transform: translateY(-2px);
+}
+.menuButton,
+.mobileSignIn {
+  display: none;
+}
+.skip {
+  position: fixed;
+  left: 20px;
+  top: -70px;
+  z-index: 100;
+  padding: 14px 20px;
+  background: #20231f;
+  color: white;
+}
+.skip:focus {
+  top: 15px;
+}
+.hero {
+  padding-top: 86px;
+}
+.heroText {
+  max-width: 1320px;
+  margin: auto;
+  padding: 60px 50px 48px;
+}
+.eyebrow {
+  font-family: 'Geist Mono', monospace;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  line-height: 1.5;
+}
+.asterisk {
+  font-size: 30px;
+  line-height: 1;
+  color: #334de5;
+}
+.hero h1 {
+  font-size: clamp(60px, 7.9vw, 112px);
+  line-height: 1.01;
+  margin: 25px 0 32px;
+  font-weight: 600;
+}
+.hero h1 > span:first-of-type {
+  position: relative;
+  color: #334de5;
+  font-family: Georgia, serif;
+  font-weight: 400;
+  font-style: italic;
+  letter-spacing: -0.065em;
+}
+.hero h1 svg {
+  position: absolute;
+  bottom: -14px;
+  left: 0;
+  width: 100%;
+  height: 22px;
+  fill: none;
+  stroke: #334de5;
+  stroke-width: 2;
+}
+.period {
+  color: #334de5;
+}
+.heroBottom {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 32px;
+  padding-top: 15px;
+}
+.heroBottom > p {
+  color: #60655c;
+  font-size: 17px;
+}
+.actions {
+  display: flex;
+  gap: 10px;
+}
+.microcopy {
+  display: block;
+  font-size: 12px;
+  color: #60655c;
+  margin-top: 12px;
+  text-align: center;
+}
+.heroStage {
+  position: relative;
+  background: #334de5;
+  padding: 24px 7% 20px;
+  color: white;
+  overflow: hidden;
+}
+.stageTop,
+.stageBottom {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  position: relative;
+  z-index: 1;
+  max-width: 1250px;
+  margin: auto;
+}
+.stageTop {
+  font:
+    11px 'Geist Mono',
+    monospace;
+  letter-spacing: 0.07em;
+}
+.stageBottom {
+  font-size: 13px;
+  margin-top: 28px;
+}
+.stageBottom > span,
+.stageBottom > a {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 30px;
+}
+.heroBoard {
+  max-width: 840px;
+  margin: 38px auto 0;
+  transform: rotate(-3deg);
+}
+.board {
+  background: #fff;
+  border: 1px solid #20231f30;
+  border-radius: 9px;
+  color: #242622;
+  overflow: hidden;
+  box-shadow: 0 20px 65px #121e7226;
+}
+.boardTop {
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 18px;
+  border-bottom: 1px solid #dedfd7;
+  font-size: 12px;
+}
+.boardTop > span {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.boardMark {
+  font-size: 23px;
+  font-weight: 800;
+  color: #334de5;
+}
+.boardPeople b {
+  width: 25px;
+  height: 25px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #dee5b9;
+  margin-left: -12px;
+  border: 2px solid white;
+  font-size: 10px;
+}
+.boardPeople b:nth-child(2) {
+  background: #f8bb9e;
+}
+.boardPeople b:nth-child(3) {
+  background: #c8c3f5;
+}
+.boardPeople > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  background: #334de5;
+  color: white;
+  border-radius: 4px;
+}
+.boardCanvas {
+  height: 420px;
+  position: relative;
+  background-color: #fcfcf9;
+  background-image: radial-gradient(#b6b8ad 0.7px, transparent 0.7px);
+  background-size: 18px 18px;
+}
+.boardLabel {
+  position: absolute;
+  top: 20px;
+  left: 22px;
+  font:
+    10px 'Geist Mono',
+    monospace;
+  letter-spacing: 0.05em;
+  color: #676b62;
+}
+.connections {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: #565c4a;
+}
+.note {
+  position: absolute;
+  width: 25%;
+  padding: 20px;
+  box-shadow: 2px 6px 8px #20231f13;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.note small {
+  font:
+    9px 'Geist Mono',
+    monospace;
+  letter-spacing: 0.05em;
+}
+.note strong {
+  font-size: clamp(15px, 2vw, 24px);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.04em;
+}
+.note > span {
+  font-size: 10px;
+}
+.noteYellow {
+  background: #f2ed9e;
+  top: 18%;
+  left: 11%;
+  transform: rotate(-6deg);
+}
+.notePink {
+  background: #f1c9d3;
+  top: 37%;
+  right: 16%;
+  transform: rotate(5deg);
+}
+.noteGreen {
+  background: #d9e8b4;
+  bottom: 16%;
+  left: 29%;
+  transform: rotate(-3deg);
+}
+.noteGreen svg {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+}
+.handwriting {
+  position: absolute;
+  bottom: 25%;
+  left: 5%;
+  font:
+    italic 18px/1.2 Georgia,
+    serif;
+  transform: rotate(-9deg);
+}
+.ideaOrbit {
+  position: absolute;
+  top: 14%;
+  right: 15%;
+  font:
+    italic 22px Georgia,
+    serif;
+  padding: 15px 20px;
+  transform: rotate(8deg);
+}
+.ideaOrbit svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: #20231f;
+  stroke-width: 1.5;
+}
+.cursor {
+  position: absolute;
+  display: flex;
+  align-items: flex-start;
+  gap: 0;
+}
+.cursor b {
+  font-size: 10px;
+  font-weight: 500;
+  padding: 4px 8px;
+  color: white;
+  border-radius: 4px;
+  margin-top: 20px;
+}
+.cursorBlue {
+  color: #334de5;
+  top: 43%;
+  left: 36%;
+}
+.cursorBlue b {
+  background: #334de5;
+}
+.cursorOrange {
+  color: #bb4a20;
+  bottom: 22%;
+  right: 10%;
+}
+.cursorOrange b {
+  background: #bb4a20;
+}
+.boardDock {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  padding: 5px;
+  background: white;
+  border: 1px solid #dedfd7;
+  border-radius: 7px;
+  box-shadow: 0 3px 10px #20231f0d;
+}
+.boardDock span {
+  padding: 7px;
+}
+.boardDock span:first-child {
+  background: #eceeff;
+  color: #334de5;
+  border-radius: 4px;
+}
+.zoom {
+  position: absolute;
+  bottom: 25px;
+  right: 16px;
+  font-size: 10px;
+}
+.stageSticker {
+  position: absolute;
+  right: 6%;
+  top: 20%;
+  width: 140px;
+  height: 140px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+  background: #dbef90;
+  color: #20231f;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.1;
+  transform: rotate(10deg);
+  border-radius: 50%;
+  box-shadow: 2px 4px 0 #20231f;
+}
+.stageSticker i {
+  font-family: Georgia, serif;
+  font-weight: 400;
+}
+.stageSticker svg {
+  position: absolute;
+  width: 65px;
+  height: 65px;
+  right: -40px;
+  bottom: -30px;
+  stroke: #dbee96;
+  stroke-width: 3;
+}
+.strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 25px;
+  padding: 28px 6%;
+  border-bottom: 1px solid #d9dcd3;
+}
+.strip > span:not(.asterisk) {
+  font:
+    11px 'Geist Mono',
+    monospace;
+  color: #62675e;
+}
+.strip strong {
+  font:
+    italic 27px Georgia,
+    serif;
+  font-weight: 400;
+}
+.section {
+  max-width: 1320px;
+  margin: auto;
+  padding: 100px 50px;
+}
+.section h2 {
+  font-size: clamp(40px, 4.5vw, 62px);
+  line-height: 1.06;
+  font-weight: 600;
+}
+.section h2 em,
+.closing em {
+  font-family: Georgia, serif;
+  font-weight: 400;
+}
+.section .eyebrow {
+  margin-bottom: 23px;
+}
+.sectionHeading {
+  max-width: 700px;
+}
+.sectionHeading > p:last-child {
+  margin-top: 22px;
+  color: #60655c;
+}
+.workflowLayout {
+  margin-top: 50px;
+  display: grid;
+  grid-template-columns: 1fr 1.7fr;
+  gap: 60px;
+  align-items: center;
+}
+.steps article {
+  position: relative;
+  border-top: 1px solid #d9dcd3;
+  padding: 22px 0 22px 42px;
+}
+.stepIcon {
+  position: absolute;
+  left: 0;
+  top: 25px;
+  color: #334de5;
+}
+.stepIcon svg {
+  width: 20px;
+  height: 20px;
+}
+.steps h3 {
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  margin-bottom: 8px;
+}
+.steps p {
+  color: #60655c;
+  font-size: 15px;
+}
+.workflowVisual {
+  min-width: 0;
+  background: #e9eee2;
+  padding: 24px;
+  border-radius: 8px;
+}
+.workflowCaption {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font:
+    10px 'Geist Mono',
+    monospace;
+  margin-bottom: 20px;
+}
+.workflowBoard .boardCanvas {
+  height: 380px;
+}
+.workflowBoard .note {
+  padding: 14px;
+  width: 29%;
+}
+.workflowBoard .note strong {
+  font-size: 19px;
+}
+.workflowBoard .note > span {
+  display: none;
+}
+.workflowBoard .notePink {
+  right: 9%;
+}
+.workflowBoard .handwriting {
+  font-size: 15px;
+  left: 3%;
+}
+.workflowBoard .ideaOrbit {
+  font-size: 18px;
+  right: 8%;
+}
+.workflowVisual > p {
+  font-size: 12px;
+  margin-top: 18px;
+  color: #62675e;
+}
+.workflowVisual > p a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.toolkit {
+  background: #21271f;
+  color: #f8faf3;
+}
+.toolkitHeading {
+  margin-bottom: 45px;
+}
+.toolkitHeading .eyebrow {
+  color: #c7d3ba;
+}
+.featureGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 30px;
+}
+.featureArt {
+  height: 190px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow: hidden;
+  margin-bottom: 25px;
+}
+.featureArt > span {
+  font:
+    italic 42px Georgia,
+    serif;
+  transform: rotate(-8deg);
+}
+.featureArt > svg {
+  position: absolute;
+  right: 22px;
+  bottom: 20px;
+}
+.drawArt {
+  background: #dae9b5;
+  color: #333e26;
+}
+.peopleArt {
+  background: #cec8ef;
+  color: #36305c;
+}
+.peopleArt span {
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  padding: 20px;
+  transform: rotate(8deg);
+}
+.saveArt {
+  background: #f1c6ad;
+  color: #663b24;
+}
+.saveArt span {
+  font:
+    600 29px Manrope,
+    sans-serif;
+  border-bottom: 2px solid;
+  padding: 10px 0;
+}
+.featureGrid h3 {
+  font-size: 23px;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  margin-bottom: 10px;
+}
+.featureGrid p {
+  color: #c5cbbf;
+  font-size: 15px;
+}
+.templateHeading {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  gap: 25px;
+  margin-bottom: 45px;
+}
+.templateHeading > p {
+  color: #60655c;
+}
+.templateGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 38px 26px;
+}
+.templatePreview {
+  height: 190px;
+  padding: 30px;
+  background-color: #eef0e9;
+  background-image: radial-gradient(#aeb2a4 0.7px, transparent 0.7px);
+  background-size: 14px 14px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  overflow: hidden;
+  border: 1px solid #e1e4d9;
+  transition: background 0.2s;
+}
+.templatePreview span {
+  background: var(--template-color);
+  padding: 12px 8px;
+  font-size: 11px;
+  box-shadow: 1px 3px 0 #20231f12;
+  display: grid;
+  place-items: center;
+  transform: rotate(-5deg);
+  transition: transform 0.25s;
+  text-align: center;
+}
+.templatePreview span:nth-child(even) {
+  transform: rotate(5deg);
+}
+.templateCard:hover .templatePreview span {
+  transform: rotate(0) translateY(-3px);
+}
+.templateCard:hover .templatePreview {
+  background-color: #e3e7d9;
+}
+.template1 span,
+.template5 span {
+  border: 1px solid #6c687a;
+  border-radius: 25px;
+  transform: none;
+}
+.template2 {
+  grid-template-columns: repeat(3, 1fr);
+  padding: 30px 17px;
+  gap: 8px;
+}
+.template2 span {
+  transform: none;
+  border-top: 4px solid #608292;
+}
+.template2 span:last-child {
+  grid-column: 2;
+}
+.template3 {
+  gap: 8px;
+}
+.template3 span {
+  transform: none;
+  height: 45px;
+}
+.template3 span:nth-child(even) {
+  transform: translateY(18px);
+}
+.template4 {
+  gap: 3px;
+}
+.template4 span {
+  transform: none;
+  box-shadow: none;
+}
+.template4 span:nth-child(even) {
+  transform: none;
+  background: #dce8c4;
+}
+.templateTitle {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 17px 0 5px;
+}
+.templateTitle h3 {
+  font-size: 21px;
+  letter-spacing: -0.035em;
+}
+.templateCard > p {
+  font-size: 14px;
+  color: #62675e;
+}
+.faq {
+  border-top: 1px solid #d9dcd3;
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  gap: 50px;
+  padding-top: 65px;
+}
+.faq details {
+  border-bottom: 1px solid #d9dcd3;
+  padding: 23px 0;
+}
+.faq summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  cursor: pointer;
+  font-size: 16px;
+  font-weight: 600;
+  list-style: none;
+}
+.faq summary::-webkit-details-marker {
+  display: none;
+}
+.faq summary svg {
+  flex-shrink: 0;
+  transition: transform 0.2s;
+}
+.faq details[open] summary svg {
+  transform: rotate(45deg);
+}
+.faq details p {
+  color: #60655c;
+  font-size: 15px;
+  padding-top: 16px;
+}
+.closing {
+  background: #deecb7;
+  padding: 70px 8%;
+}
+.closing > div {
+  max-width: 1150px;
+  margin: auto;
+}
+.closing h2 {
+  font-size: clamp(66px, 9vw, 122px);
+  font-weight: 600;
+  line-height: 0.98;
+  margin: 30px 0 36px;
+  position: relative;
+}
+.closing h2 > span {
+  position: absolute;
+  right: 7%;
+  top: 0;
+  color: #334de5;
+  font-size: 190px;
+  font-weight: 400;
+}
+.closing > div > p:last-child {
+  font-size: 13px;
+  margin-top: 16px;
+}
+.closing > div > p:last-child a {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 25px;
+  max-width: 1320px;
+  padding: 40px 50px;
+  margin: auto;
+}
+.footer p,
+.footer > a {
+  font-size: 13px;
+}
+.footer p {
+  color: #62675e;
+}
+@media (min-width: 1500px) {
+  .heroText {
+    padding-top: 80px;
+    padding-bottom: 60px;
+  }
+}
+@media (max-width: 1050px) {
+  .navigation {
+    gap: 18px;
+  }
+  .header {
+    padding-inline: 26px;
+  }
+  .navActions {
+    gap: 18px;
+  }
+  .heroText,
+  .section {
+    padding-inline: 32px;
+  }
+  .workflowLayout {
+    gap: 25px;
+    grid-template-columns: 1fr 1.5fr;
+  }
+  .workflowVisual {
+    padding: 16px;
+  }
+  .workflowBoard .note strong {
+    font-size: 16px;
+  }
+  .stageSticker {
+    right: 3%;
+    width: 110px;
+    height: 110px;
+    font-size: 21px;
+  }
+  .featureGrid {
+    gap: 20px;
+  }
+  .featureArt > span {
+    font-size: 32px;
+  }
+  .strip > span:last-child {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .header {
+    height: 74px;
+    padding-inline: 20px;
+    gap: 10px;
+  }
+  .header :global(.logo) {
+    font-size: 20px;
+    gap: 7px;
+  }
+  .header :global(.logo) svg {
+    width: 25px;
+  }
+  .navActions {
+    gap: 12px;
+  }
+  .navActions .buttonDark {
+    min-height: 42px;
+    padding: 10px 15px;
+    font-size: 12px;
+  }
+  .signIn {
+    display: none;
+  }
+  .menuButton {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+  }
+  .navigation {
+    display: none;
+    position: absolute;
+    top: 74px;
+    left: 0;
+    right: 0;
+    padding: 20px;
+    background: #fafbf8;
+    border-bottom: 1px solid #d9dcd3;
+  }
+  .navigationOpen {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+  }
+  .navigation a {
+    padding: 14px;
+  }
+  .mobileSignIn {
+    display: block;
+  }
+  .hero {
+    padding-top: 74px;
+  }
+  .heroText {
+    padding: 40px 24px;
+  }
+  .hero h1 {
+    font-size: clamp(48px, 9.7vw, 73px);
+    margin-top: 24px;
+  }
+  .heroBottom {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 25px;
+  }
+  .heroBottom > p {
+    font-size: 16px;
+  }
+  .microcopy {
+    text-align: left;
+  }
+  .heroStage {
+    padding: 20px 20px 15px;
+  }
+  .stageTop {
+    font-size: 9px;
+  }
+  .stageTop > span:last-child {
+    display: none;
+  }
+  .heroBoard {
+    margin-top: 24px;
+  }
+  .stageSticker {
+    width: 90px;
+    height: 90px;
+    font-size: 17px;
+    right: 6px;
+    top: 45px;
+  }
+  .stageSticker svg {
+    display: none;
+  }
+  .stageBottom {
+    font-size: 11px;
+    gap: 10px;
+    margin-top: 18px;
+  }
+  .stageBottom > span {
+    display: none;
+  }
+  .boardCanvas {
+    height: 360px;
+  }
+  .note {
+    padding: 14px;
+    width: 29%;
+  }
+  .note strong {
+    font-size: 18px;
+  }
+  .note > span {
+    display: none;
+  }
+  .notePink {
+    right: 10%;
+  }
+  .handwriting {
+    font-size: 15px;
+    left: 3%;
+  }
+  .ideaOrbit {
+    font-size: 18px;
+    right: 10%;
+  }
+  .strip {
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 25px;
+  }
+  .strip strong {
+    font-size: 23px;
+  }
+  .strip > .asterisk {
+    display: none;
+  }
+  .section {
+    padding: 65px 24px;
+  }
+  .section h2 {
+    font-size: 42px;
+  }
+  .workflowLayout {
+    grid-template-columns: 1fr;
+    gap: 25px;
+    margin-top: 30px;
+  }
+  .workflowVisual {
+    padding: 18px;
+  }
+  .workflowBoard .note strong {
+    font-size: 19px;
+  }
+  .featureGrid {
+    grid-template-columns: 1fr;
+    gap: 35px;
+  }
+  .featureArt {
+    height: 200px;
+  }
+  .featureArt > span {
+    font-size: 44px;
+  }
+  .templateHeading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .templateGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 28px 16px;
+  }
+  .templatePreview {
+    height: 160px;
+    padding: 20px 12px;
+    gap: 8px;
+  }
+  .templatePreview span {
+    font-size: 9px;
+    padding: 8px 4px;
+  }
+  .template2 {
+    grid-template-columns: 1fr 1fr;
+  }
+  .template2 span:last-child {
+    grid-column: auto;
+  }
+  .faq {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+  .closing {
+    padding: 55px 24px;
+  }
+  .closing h2 {
+    font-size: 76px;
+  }
+  .closing h2 > span {
+    font-size: 90px;
+    right: 0;
+    top: -10px;
+  }
+  .footer {
+    padding: 30px 24px;
+    flex-wrap: wrap;
+  }
+  .footer p {
+    order: 3;
+    flex-basis: 100%;
+  }
+}
+@media (max-width: 400px) {
+  .header {
+    padding-inline: 12px;
+  }
+  .header :global(.logo) {
+    font-size: 17px;
+  }
+  .navActions {
+    gap: 4px;
+  }
+  .heroText {
+    padding-inline: 20px;
+  }
+  .hero h1 {
+    font-size: 46px;
+  }
+  .eyebrow {
+    font-size: 10px;
+  }
+  .heroStage {
+    padding-inline: 12px;
+  }
+  .boardTop {
+    padding: 8px 10px;
+    font-size: 10px;
+  }
+  .boardPeople b {
+    display: none;
+  }
+  .note {
+    padding: 12px 9px;
+  }
+  .note strong,
+  .workflowBoard .note strong {
+    font-size: 15px;
+  }
+  .note small {
+    font-size: 8px;
+  }
+  .handwriting {
+    font-size: 12px;
+  }
+  .boardDock span {
+    padding: 5px;
+  }
+  .zoom {
+    display: none;
+  }
+  .workflowVisual {
+    padding: 12px;
+  }
+  .workflowCaption {
+    font-size: 9px;
+  }
+  .closing h2 {
+    font-size: 66px;
+  }
+  .closing h2 > span {
+    font-size: 68px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .landing *,
+  .landing *::before,
+  .landing *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
